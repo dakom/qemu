@@ -142,6 +142,9 @@ typedef struct Esp32s3IntMatrixState {
     MemoryRegion iomem;
     qemu_irq *outputs[ESP32S3_CPU_COUNT];
     uint8_t irq_map[ESP32S3_CPU_COUNT][ESP32S3_INT_MATRIX_INPUTS];
+    /* SimulIDE: input levels, so a CPU interrupt is the OR of the sources mapped to it, also
+     * right after a remap (ESP-IDF disables and enables interrupts by remapping sources) */
+    uint8_t levels[ESP32S3_INT_MATRIX_INPUTS];
 
     /* properties */
     XtensaCPU *cpu[ESP32S3_CPU_COUNT];
