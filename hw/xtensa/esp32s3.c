@@ -69,6 +69,7 @@
 
 #include "hw/misc/esp32c3_jtag.h"
 #include "hw/display/esp_rgb.h"
+#include "hw/misc/simulide_bridge.h"
 
 #define TYPE_ESP32S3_SOC "xtensa.esp32s3"
 #define ESP32S3_SOC(obj) OBJECT_CHECK(Esp32s3SocState, (obj), TYPE_ESP32S3_SOC)
@@ -318,6 +319,7 @@ struct Esp32s3MachineState {
 
     Esp32s3SocState esp32s3;
     DeviceState *flash_dev;
+    char *simulide;          /* SimulIDE bridge server "host:port", or NULL */
 };
 #define TYPE_ESP32S3_MACHINE MACHINE_TYPE_NAME("esp32s3")
 
@@ -609,6 +611,23 @@ static void esp32s3_cpu_freq_changed(void *opaque, uint32_t hz)
     }
 }
 
+/* SimulIDE: forward SimulIDE's register windows and drive its interrupt sources */
+static void esp32s3_init_simulide(Esp32s3MachineState *ms, MemoryRegion *sys_mem)
+{
+    Esp32s3SocState *ss = &ms->esp32s3;
+    DeviceState *dev = qdev_new(TYPE_SIMULIDE_BRIDGE);
+    SimulideBridgeState *bridge = SIMULIDE_BRIDGE(dev);
+
+    qdev_prop_set_string(dev, "server", ms->simulide);
+    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
+
+    simulide_bridge_map(bridge, sys_mem, 10);
+    for (uint32_t i = 0; i < bridge->n_irqs; i++) {
+        qdev_connect_gpio_out_named(dev, SIMULIDE_BRIDGE_IRQ, i,
+                                    qdev_get_gpio_in(DEVICE(&ss->intmatrix), bridge->irq_source[i]));
+    }
+}
+
 static void esp32s3_machine_init(MachineState *machine)
 {
     DriveInfo *dinfo = drive_get(IF_MTD, 0, 0);
@@ -886,6 +905,9 @@ static void esp32s3_machine_init(MachineState *machine)
 
     ss->clock.cpu_freq_changed = esp32s3_cpu_freq_changed;
     ss->clock.cpu_freq_opaque = ss;
+    if (ms->simulide) {
+        esp32s3_init_simulide(ms, sys_mem);
+    }
 
     /* Need MMU initialized prior to ELF loading,
      * so that ELF gets loaded into virtual addresses
@@ -987,9 +1009,25 @@ static ram_addr_t esp32s3_fixup_ram_size(ram_addr_t requested_size)
 }
 
 /* Initialize machine type */
+static char *esp32s3_machine_get_simulide(Object *obj, Error **errp)
+{
+    return g_strdup(ESP32S3_MACHINE(obj)->simulide);
+}
+
+static void esp32s3_machine_set_simulide(Object *obj, const char *value, Error **errp)
+{
+    Esp32s3MachineState *ms = ESP32S3_MACHINE(obj);
+    g_free(ms->simulide);
+    ms->simulide = g_strdup(value);
+}
+
 static void esp32s3_machine_class_init(ObjectClass *oc, void *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
+    object_class_property_add_str(oc, "simulide", esp32s3_machine_get_simulide,
+                                  esp32s3_machine_set_simulide);
+    object_class_property_set_description(oc, "simulide",
+        "Connect to SimulIDE at host:port (simulide-bridge device)");
     mc->desc = "Espressif ESP32S3 machine";
     mc->init = esp32s3_machine_init;
     mc->max_cpus = 2;
