@@ -600,6 +600,15 @@ static void esp32s3_soc_add_unimp_device(MemoryRegion *dest, const char* name, h
     g_free(name_apb);
 }
 
+/* SimulIDE: CCOUNT runs at the CPU clock the firmware selected */
+static void esp32s3_cpu_freq_changed(void *opaque, uint32_t hz)
+{
+    Esp32s3SocState *ss = opaque;
+    for (int i = 0; i < ESP32S3_CPU_COUNT; i++) {
+        xtensa_cpu_set_ccount_hz(&ss->cpu[i], hz);
+    }
+}
+
 static void esp32s3_machine_init(MachineState *machine)
 {
     DriveInfo *dinfo = drive_get(IF_MTD, 0, 0);
@@ -874,6 +883,9 @@ static void esp32s3_machine_init(MachineState *machine)
 
     
     esp32s3_machine_init_sd(ss);
+
+    ss->clock.cpu_freq_changed = esp32s3_cpu_freq_changed;
+    ss->clock.cpu_freq_opaque = ss;
 
     /* Need MMU initialized prior to ELF loading,
      * so that ELF gets loaded into virtual addresses

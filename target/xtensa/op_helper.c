@@ -46,6 +46,23 @@ void HELPER(update_ccount)(CPUXtensaState *env)
         (uint32_t)clock_ns_to_ticks(cpu->clock, now - env->time_base);
 }
 
+void xtensa_cpu_set_ccount_hz(XtensaCPU *cpu, uint64_t hz)
+{
+    CPUXtensaState *env = &cpu->env;
+    int i;
+
+    if (clock_get_hz(cpu->clock) == hz) {
+        return;
+    }
+    HELPER(update_ccount)(env);
+    env->ccount_base = env->sregs[CCOUNT];
+    env->time_base = env->ccount_time;
+    clock_set_hz(cpu->clock, hz);
+    for (i = 0; i < env->config->nccompare; ++i) {
+        HELPER(update_ccompare)(env, i);
+    }
+}
+
 void HELPER(wsr_ccount)(CPUXtensaState *env, uint32_t v)
 {
     int i;

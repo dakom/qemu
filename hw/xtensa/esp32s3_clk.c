@@ -79,12 +79,40 @@ static uint64_t esp32s3_clock_read(void *opaque, hwaddr addr, unsigned int size)
     return r;
 }
 
+uint32_t esp32s3_clock_cpu_freq(ESP32S3ClockState *s)
+{
+    const uint32_t soc_clk = FIELD_EX32(s->wr_sysclk, SYSTEM_SYSCLK_CONF, SOC_CLK_SEL);
+    if (soc_clk == ESP32S3_CLK_SEL_XTAL) {
+        return 40000000 / (FIELD_EX32(s->wr_sysclk, SYSTEM_SYSCLK_CONF, PRE_DIV_CNT) + 1);
+    }
+    if (soc_clk == ESP32S3_CLK_SEL_PLL) {
+        const uint32_t period = FIELD_EX32(s->wr_cpuperconf, SYSTEM_CPU_PER_CONF, CPUPERIOD_SEL);
+        return (period == 0) ? 80000000 : (period == 1) ? 160000000 : 240000000;
+    }
+    return 17500000; /* RC_FAST */
+}
+
+static void esp32s3_clock_update_freq(ESP32S3ClockState *s)
+{
+    if (s->cpu_freq_changed) {
+        s->cpu_freq_changed(s->cpu_freq_opaque, esp32s3_clock_cpu_freq(s));
+    }
+}
+
 static void esp32s3_clock_write(void *opaque, hwaddr addr, uint64_t value,
                                 unsigned int size)
 {
     ESP32S3ClockState *s = ESP32S3_CLOCK(opaque);
 
     switch(addr) {
+        case A_SYSTEM_CPU_PER_CONF:
+            s->wr_cpuperconf = (uint32_t)value;
+            esp32s3_clock_update_freq(s);
+            break;
+        case A_SYSTEM_SYSCLK_CONF:
+            s->wr_sysclk = (uint32_t)value;
+            esp32s3_clock_update_freq(s);
+            break;
         case A_SYSTEM_CORE_1_CONTROL_1_REG:
                 s->app_cpu_addr = (uint32_t)value;
             break;
@@ -123,6 +151,9 @@ static void esp32s3_clock_reset_hold(Object *obj, ResetType type)
     /* Divider for PLL clock and APB  frequency */
     s->cpuperconf = (ESP32S3_PERIOD_SEL_80 << R_SYSTEM_CPU_PER_CONF_CPUPERIOD_SEL_SHIFT) |
                     (ESP32S3_FREQ_SEL_PLL_480 << R_SYSTEM_CPU_PER_CONF_PLL_FREQ_SEL_SHIFT);
+
+    s->wr_cpuperconf = s->cpuperconf;
+    s->wr_sysclk = s->sysclk;
 
     /* Initialize the IRQs */
     s->levels = 0;

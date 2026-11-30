@@ -59,7 +59,19 @@ typedef struct ESP32S3ClockState {
     uint32_t app_cpu_addr;
     
     uint32_t sys_ext_dev_enc_dec_ctrl;
+
+    /* SimulIDE: the last values the firmware wrote to SYSCLK_CONF and CPU_PER_CONF. Reads keep
+     * returning the fixed values above (ESP-IDF's clock code depends on them in QEMU); these only
+     * set the CCOUNT clock. */
+    uint32_t wr_cpuperconf;
+    uint32_t wr_sysclk;
+    /* SimulIDE: called when the firmware changes the CPU clock, so CCOUNT can follow it */
+    void (*cpu_freq_changed)(void *opaque, uint32_t hz);
+    void *cpu_freq_opaque;
 } ESP32S3ClockState;
+
+/* CPU clock in Hz, from SYSCLK_CONF and CPU_PER_CONF (TRM, "Reset and Clock" chapter) */
+uint32_t esp32s3_clock_cpu_freq(ESP32S3ClockState *s);
 
 typedef struct ESP32S3ClockClass {
     SysBusDeviceClass parent_class;

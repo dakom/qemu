@@ -586,6 +586,8 @@ bool xtensa_cpu_tlb_fill(CPUState *cs, vaddr address, int size,
                          MMUAccessType access_type, int mmu_idx,
                          bool probe, uintptr_t retaddr);
 void xtensa_cpu_do_interrupt(CPUState *cpu);
+/* Change the CCOUNT clock without making CCOUNT jump (SimulIDE: follows the CPU clock) */
+void xtensa_cpu_set_ccount_hz(XtensaCPU *cpu, uint64_t hz);
 bool xtensa_cpu_exec_interrupt(CPUState *cpu, int interrupt_request);
 void xtensa_cpu_do_transaction_failed(CPUState *cs, hwaddr physaddr, vaddr addr,
                                       unsigned size, MMUAccessType access_type,
