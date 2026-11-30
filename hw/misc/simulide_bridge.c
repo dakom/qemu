@@ -79,7 +79,9 @@ static void sb_queue(SimulideBridgeState *s, uint16_t type, const uint8_t *paylo
 
 static void sb_recv_all(SimulideBridgeState *s, uint8_t *buf, size_t len)
 {
+#ifndef _WIN32
     int64_t spin_end = g_get_monotonic_time() + SB_SPIN_US;
+#endif
     while (len) {
         ssize_t n;
 #ifndef _WIN32
