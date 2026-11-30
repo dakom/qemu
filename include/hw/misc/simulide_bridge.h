@@ -59,6 +59,4 @@ struct SimulideBridgeState {
 /* Map every window into sys_mem, over any native model there (higher priority). */
 void simulide_bridge_map(SimulideBridgeState *s, MemoryRegion *sys_mem, int priority);
 
-void simulide_bridge_log(SimulideBridgeState *s, const char *text);
-
 #endif

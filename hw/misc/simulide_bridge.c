@@ -345,15 +345,6 @@ void simulide_bridge_map(SimulideBridgeState *s, MemoryRegion *sys_mem, int prio
     }
 }
 
-void simulide_bridge_log(SimulideBridgeState *s, const char *text)
-{
-    size_t len = strlen(text);
-    if (len > SB_MAX_PAYLOAD) {
-        len = SB_MAX_PAYLOAD;
-    }
-    sb_queue(s, SB_LOG, (const uint8_t *)text, (uint16_t)len);
-}
-
 static Property sb_properties[] = {
     DEFINE_PROP_STRING("server", SimulideBridgeState, server),
     DEFINE_PROP_END_OF_LIST(),
