@@ -27,7 +27,9 @@
  *   S->Q CONFIG     { u32 quantum_ns; u32 n_windows; u32 n_irqs;
  *                     n_windows x { u32 base; u32 size; }
  *                     n_irqs    x { u32 source; } }      // interrupt-matrix source numbers
- *   Q->S AT         { u64 t; }       at t=0 before the first instruction, then every quantum
+ *   Q->S AT         { u64 t; u32 pc; }   at t=0 before the first instruction, then every
+ *                                      quantum; pc: the first CPU's program counter (only
+ *                                      shown to the user, as boot progress)
  *   S->Q RUN_UNTIL  { u64 t; }
  *   ...
  *   Q->S READ       { u64 t; u32 addr; u32 size; }   S->Q READ_RESP { u32 value; u32 lease_ns; }
@@ -45,7 +47,7 @@
 
 #include <stdint.h>
 
-#define SIMULIDE_BRIDGE_PROTO_VERSION 3
+#define SIMULIDE_BRIDGE_PROTO_VERSION 4
 
 #define SB_MAX_WINDOWS  32
 #define SB_MAX_IRQS     32
@@ -71,7 +73,7 @@ enum sb_msg_type {
 
 /* Payload sizes of the fixed-size messages */
 #define SB_HELLO_SIZE      4
-#define SB_AT_SIZE         8
+#define SB_AT_SIZE        12
 #define SB_RUN_UNTIL_SIZE  8
 #define SB_READ_SIZE      16
 #define SB_READ_RESP_SIZE  8

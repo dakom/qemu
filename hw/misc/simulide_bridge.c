@@ -24,6 +24,7 @@
 #include "qapi/error.h"
 #include "hw/sysbus.h"
 #include "hw/irq.h"
+#include "hw/core/cpu.h"
 #include "hw/qdev-properties.h"
 #include "sysemu/runstate.h"
 #include "sysemu/reset.h"
@@ -173,8 +174,10 @@ static void sb_sync(void *opaque)
 {
     SimulideBridgeState *s = opaque;
     uint8_t p[SB_AT_SIZE];
+    CPUState *cpu = first_cpu;   /* Stopped at a quantum boundary: its PC is up to date */
 
     sb_put_u64(p, sb_now(s));
+    sb_put_u32(p + 8, cpu ? (uint32_t)cpu->cc->get_pc(cpu) : 0);
     sb_queue(s, SB_AT, p, sizeof(p));
     sb_wait_for(s, SB_RUN_UNTIL);
     s->granted = sb_get_u64(s->inbuf);
